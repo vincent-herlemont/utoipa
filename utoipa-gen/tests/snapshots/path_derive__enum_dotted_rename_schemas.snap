@@ -1,0 +1,17 @@
+---
+source: utoipa-gen/tests/path_derive.rs
+assertion_line: 2055
+expression: schemas
+---
+{
+  "NodeIncludePath": {
+    "enum": [
+      "mesh",
+      "camera",
+      "children",
+      "mesh.primitives",
+      "camera.extensions"
+    ],
+    "type": "string"
+  }
+}

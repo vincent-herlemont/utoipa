@@ -1,0 +1,28 @@
+---
+source: utoipa-gen/tests/path_derive.rs
+assertion_line: 2048
+expression: parameters
+---
+[
+  {
+    "description": "Include related resources. Supports nested relationships with dot notation.",
+    "in": "query",
+    "name": "include",
+    "required": false,
+    "schema": {
+      "items": {
+        "$ref": "#/components/schemas/NodeIncludePath"
+      },
+      "type": "array"
+    }
+  },
+  {
+    "description": "Node ID",
+    "in": "path",
+    "name": "id",
+    "required": true,
+    "schema": {
+      "type": "string"
+    }
+  }
+]

@@ -3273,3 +3273,53 @@ fn test_new_type_struct_pattern() {
 
     assert_json_snapshot!(value);
 }
+
+#[test]
+fn manual_compose_schema_single_generic() {
+    #![allow(unused)]
+
+    // 1. Simple generic wrapper struct
+    struct Wrapper<T> {
+        value: T,
+    }
+
+    // 2. ComposeSchema implementation (HOW to build schema)
+    impl<T> utoipa::__dev::ComposeSchema for Wrapper<T>
+    where
+        T: utoipa::__dev::ComposeSchema,
+    {
+        fn compose(
+            schemas: Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>,
+        ) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
+            // Get the inner type's schema from the schemas list or compose it
+            let inner_schema = schemas.get(0).cloned().unwrap_or_else(|| T::compose(schemas.clone()));
+
+            utoipa::openapi::schema::ObjectBuilder::new()
+                .schema_type(utoipa::openapi::schema::Type::Object)
+                .property("value", inner_schema)
+                .required("value")
+                .into()
+        }
+    }
+
+    // 3. ToSchema implementation (WHICH schemas to register)
+    impl<T: utoipa::ToSchema> utoipa::ToSchema for Wrapper<T>
+    where
+        Wrapper<T>: utoipa::PartialSchema,
+    {
+        fn schemas(
+            schemas: &mut Vec<(
+                String,
+                utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>,
+            )>,
+        ) {
+            T::schemas(schemas);
+        }
+    }
+
+    // 4. Test with concrete type and snapshot
+    use utoipa::PartialSchema;
+    let schema = <Wrapper<String> as PartialSchema>::schema();
+    let value = serde_json::to_value(schema).expect("schema is JSON serializable");
+    assert_json_snapshot!(value);
+}
