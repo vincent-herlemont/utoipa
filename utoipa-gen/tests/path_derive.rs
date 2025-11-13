@@ -1985,3 +1985,72 @@ fn derive_lifetime_generic_request_body_compiles() {
     let _ = serde_json::to_value(__path_test_const_generic::operation())
         .expect("Operation is JSON serializable");
 }
+
+#[test]
+fn derive_path_params_enum_with_dotted_serde_rename() {
+    // Solution 1: Manual Enum with Flattened Values with serde rename
+    // This test validates that enums with dotted notation in #[serde(rename = "...")]
+    // generate correct OpenAPI schemas and work with IntoParams for query parameters.
+
+    #[derive(Debug, Clone, ToSchema, serde::Serialize, serde::Deserialize)]
+    #[allow(dead_code)]
+    pub enum NodeIncludePath {
+        // Direct relationships
+        #[serde(rename = "mesh")]
+        Mesh,
+        #[serde(rename = "camera")]
+        Camera,
+        #[serde(rename = "children")]
+        Children,
+
+        // Nested relationships (mesh.*)
+        #[serde(rename = "mesh.primitives")]
+        MeshPrimitives,
+
+        // Nested relationships (camera.*)
+        #[serde(rename = "camera.extensions")]
+        CameraExtensions,
+    }
+
+    #[derive(Debug, Clone, IntoParams, serde::Deserialize, serde::Serialize)]
+    #[into_params(parameter_in = Query)]
+    #[allow(dead_code)]
+    pub struct NodeIncludeQuery {
+        /// Include related resources. Supports nested relationships with dot notation.
+        pub include: Option<Vec<NodeIncludePath>>,
+    }
+
+    #[utoipa::path(
+        get,
+        path = "/nodes/{id}",
+        responses(
+            (status = 200, description = "success response")
+        ),
+        params(
+            NodeIncludeQuery,
+            ("id" = String, Path, description = "Node ID")
+        )
+    )]
+    #[allow(unused)]
+    fn get_node(id: String, query: NodeIncludeQuery) -> String {
+        "".to_string()
+    }
+
+    use utoipa::OpenApi;
+    #[derive(OpenApi, Default)]
+    #[openapi(
+        paths(get_node),
+        components(schemas(NodeIncludePath))
+    )]
+    struct ApiDoc;
+
+    let doc = serde_json::to_value(ApiDoc::openapi()).unwrap();
+
+    // Verify parameters section
+    let parameters = doc.pointer("/paths/~1nodes~1{id}/get/parameters").unwrap();
+    assert_json_snapshot!("enum_dotted_rename_parameters", parameters);
+
+    // Verify schema section - the enum should be in components/schemas
+    let schemas = doc.pointer("/components/schemas").unwrap();
+    assert_json_snapshot!("enum_dotted_rename_schemas", schemas);
+}
